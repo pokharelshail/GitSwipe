@@ -1,0 +1,21 @@
+{
+  "name": "gitswipe",
+  "version": "1.0.0",
+  "description": "Tinder for your GitHub repos. Tired of swiping for matches? Swipe your GitHub instead.",
+  "main": "server.js",
+  "bin": {
+    "gitswipe": "./bin/gitswipe.js"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["github", "repos", "tinder", "swipe", "cli", "tool"],
+  "author": "pokharelshail",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "open": "^9.1.0",
+    "cors": "^2.8.5"
+  }
+}

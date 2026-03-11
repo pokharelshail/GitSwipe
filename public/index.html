@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitSwipe — Tinder for your GitHub repos</title>
+  <meta name="description" content="Tired of swiping for matches? Swipe your GitHub repos instead. Keep, privatize, or delete in seconds." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💘</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0f;
+      --surface: #17181c;
+      --surface2: #1e2026;
+      --border: #2a2d35;
+      --text: #f0f0f5;
+      --text-muted: #7a7d8a;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+      --blue: #3b82f6;
+      --purple: #a855f7;
+      --pink: #ec4899;
+      --radius: 20px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ─── SCREENS ─── */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    .screen.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    /* ─── LOGO ─── */
+    .logo {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #f472b6, #a855f7, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .logo-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+      margin-top: 4px;
+      text-align: center;
+    }
+
+    /* ─── SETUP SCREEN ─── */
+    #screen-setup {
+      gap: 0;
+    }
+    .setup-hero {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .setup-hero .logo { font-size: 48px; }
+    .setup-hero .tagline {
+      font-size: 18px;
+      color: var(--text-muted);
+      margin-top: 12px;
+      max-width: 360px;
+      line-height: 1.5;
+    }
+    .setup-hero .tagline span { color: var(--text); font-weight: 600; }
+
+    .setup-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      width: 100%;
+      max-width: 440px;
+    }
+    .setup-card h2 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .setup-card p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+    .setup-card p a {
+      color: var(--blue);
+      text-decoration: none;
+    }
+    .setup-card p a:hover { text-decoration: underline; }
+
+    .input-wrap {
+      position: relative;
+      margin-bottom: 16px;
+    }
+    .input-wrap input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 48px 14px 16px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: 'Inter', monospace;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-wrap input:focus { border-color: var(--pink); }
+    .input-wrap input::placeholder { color: var(--text-muted); }
+    .input-wrap .eye-btn {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 18px;
+      padding: 0;
+      transition: color 0.2s;
+    }
+    .input-wrap .eye-btn:hover { color: var(--text); }
+
+    .scopes-note {
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px solid rgba(59, 130, 246, 0.2);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12px;
+      color: #93c5fd;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+    .scopes-note strong { color: #bfdbfe; }
+
+    .btn-primary {
+      width: 100%;
+      background: linear-gradient(135deg, #ec4899, #a855f7);
+      border: none;
+      border-radius: 12px;
+      padding: 15px;
+      color: white;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      letter-spacing: 0.3px;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .setup-error {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--red);
+      text-align: center;
+      min-height: 20px;
+    }
+
+    /* ─── LOADING SCREEN ─── */
+    #screen-loading {
+      gap: 20px;
+      text-align: center;
+    }
+    .loading-spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid var(--border);
+      border-top-color: var(--pink);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text {
+      font-size: 16px;
+      color: var(--text-muted);
+    }
+    .loading-text span { color: var(--text); font-weight: 600; }
+
+    /* ─── SWIPE SCREEN ─── */
+    #screen-swipe {
+      justify-content: flex-start;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .swipe-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px 12px;
+      flex-shrink: 0;
+    }
+    .swipe-header .logo { font-size: 22px; }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .repo-counter {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .undo-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 14px;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .undo-btn:hover:not(:disabled) {
+      border-color: var(--yellow);
+      color: var(--yellow);
+    }
+    #refresh-btn:hover:not(:disabled) {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+    .undo-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* Progress bar */
+    .progress-bar-wrap {
+      width: 100%;
+      padding: 0 20px;
+      flex-shrink: 0;
+    }
+    .progress-bar-track {
+      width: 100%;
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ec4899, #a855f7);
+      border-radius: 2px;
+      transition: width 0.4s ease;
+    }
+
+    /* Card stack */
+    .card-stack {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .repo-card {
+      position: absolute;
+      width: min(420px, calc(100vw - 32px));
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      cursor: grab;
+      transition: box-shadow 0.2s;
+      touch-action: none;
+      will-change: transform;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+    }
+    .repo-card:active { cursor: grabbing; }
+    .repo-card.next-card {
+      transform: scale(0.95) translateY(12px);
+      opacity: 0.6;
+      z-index: 0;
+    }
+    .repo-card.active-card {
+      z-index: 1;
+      transition: box-shadow 0.2s;
+    }
+    .repo-card.third-card {
+      transform: scale(0.90) translateY(24px);
+      opacity: 0.3;
+      z-index: -1;
+    }
+
+    /* Swipe overlays */
+    .swipe-label {
+      position: absolute;
+      top: 24px;
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      border: 3px solid;
+      border-radius: 10px;
+      padding: 4px 14px;
+      opacity: 0;
+      transition: opacity 0.1s;
+      transform: rotate(-12deg);
+      z-index: 10;
+    }
+    .swipe-label.keep { right: 20px; color: var(--green); border-color: var(--green); transform: rotate(12deg); }
+    .swipe-label.private { left: 20px; color: var(--red); border-color: var(--red); }
+    .swipe-label.delete { top: 20px; left: 50%; transform: translateX(-50%); color: var(--yellow); border-color: var(--yellow); font-size: 20px; }
+
+    /* Card content */
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 12px;
+    }
+    .card-repo-name {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      word-break: break-all;
+      line-height: 1.2;
+    }
+    .card-repo-name a {
+      color: var(--text);
+      text-decoration: none;
+      cursor: pointer !important;
+    }
+    .card-repo-name a:hover {
+      color: var(--pink);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .visibility-badge {
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+    .visibility-badge.public {
+      background: rgba(34, 197, 94, 0.12);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    .visibility-badge.private {
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--yellow);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .card-description {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.55;
+      margin-bottom: 16px;
+      min-height: 42px;
+      max-height: 63px;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+    }
+    .card-description.empty {
+      font-style: italic;
+      color: #4a4d58;
+    }
+
+    .card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .meta-item .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .card-topics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+      min-height: 0;
+    }
+    .topic-tag {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: rgba(59, 130, 246, 0.1);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.2);
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Action buttons */
+    .action-buttons {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 16px 20px 20px;
+      flex-shrink: 0;
+    }
+    .action-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-decoration: none;
+      padding: 0;
+    }
+    .action-btn svg {
+      flex-shrink: 0;
+    }
+    .action-btn.btn-private,
+    .action-btn.btn-delete,
+    .action-btn.btn-keep {
+      width: 64px;
+      height: 64px;
+    }
+    .action-btn.btn-private:hover {
+      border-color: var(--red);
+      background: rgba(239, 68, 68, 0.1);
+      transform: scale(1.08);
+    }
+    .action-btn.btn-delete:hover {
+      border-color: var(--yellow);
+      background: rgba(245, 158, 11, 0.1);
+      transform: scale(1.08);
+    }
+    .action-btn.btn-keep:hover {
+      border-color: var(--green);
+      background: rgba(34, 197, 94, 0.1);
+      transform: scale(1.08);
+    }
+
+    /* Hints row */
+    .hints-row {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      padding-bottom: 14px;
+      flex-shrink: 0;
+    }
+    .hint {
+      font-size: 11px;
+      color: #3a3d48;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .hint kbd {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-family: monospace;
+      color: var(--text-muted);
+    }
+
+    /* ─── DELETE MODAL ─── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      width: 100%;
+      max-width: 380px;
+      transform: scale(0.95) translateY(10px);
+      transition: transform 0.2s;
+    }
+    .modal-overlay.open .modal {
+      transform: scale(1) translateY(0);
+    }
+    .modal h3 {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .modal p {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+    .modal p strong { color: var(--red); }
+    .modal-repo-name {
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 20px;
+      word-break: break-all;
+    }
+    .modal-btns {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-cancel {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-cancel:hover { border-color: var(--text-muted); color: var(--text); }
+    .btn-confirm-delete {
+      flex: 1;
+      background: var(--red);
+      border: none;
+      border-radius: 12px;
+      padding: 13px;
+      color: white;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-confirm-delete:hover { opacity: 0.88; }
+
+    /* ─── END SCREEN ─── */
+    #screen-end {
+      gap: 24px;
+      text-align: center;
+    }
+    .end-emoji { font-size: 64px; animation: bounce 1s ease infinite alternate; }
+    @keyframes bounce { to { transform: translateY(-10px); } }
+    .end-title {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #f472b6, #a855f7, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .end-subtitle {
+      font-size: 16px;
+      color: var(--text-muted);
+      max-width: 340px;
+      line-height: 1.5;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 400px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 12px;
+    }
+    .stat-card .stat-num {
+      font-size: 28px;
+      font-weight: 900;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .stat-card .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .stat-card.kept .stat-num { color: var(--green); }
+    .stat-card.privated .stat-num { color: var(--red); }
+    .stat-card.deleted .stat-num { color: var(--yellow); }
+
+    .share-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      max-width: 360px;
+    }
+    .btn-tweet {
+      background: #1d9bf0;
+      border: none;
+      border-radius: 12px;
+      padding: 14px;
+      color: white;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+    .btn-tweet:hover { opacity: 0.88; }
+    .btn-again {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-again:hover { border-color: var(--pink); color: var(--text); }
+
+    /* ─── TOAST ─── */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      z-index: 200;
+      opacity: 0;
+      transition: all 0.3s;
+      white-space: nowrap;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast.success { border-color: rgba(34,197,94,0.4); color: var(--green); }
+    .toast.error { border-color: rgba(239,68,68,0.4); color: var(--red); }
+    .toast.info { border-color: rgba(245,158,11,0.4); color: var(--yellow); }
+
+    /* ─── CONFETTI ─── */
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      animation: confettiFall linear forwards;
+      z-index: 999;
+      pointer-events: none;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+
+    /* ─── FILTER BAR ─── */
+    .filter-bar {
+      display: flex;
+      gap: 6px;
+      padding: 0 20px 10px;
+      flex-shrink: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .filter-bar::-webkit-scrollbar { display: none; }
+    .filter-btn {
+      flex-shrink: 0;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    .filter-btn.active {
+      background: rgba(236,72,153,0.15);
+      border-color: rgba(236,72,153,0.4);
+      color: var(--pink);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ─── SETUP SCREEN ─── -->
+<div id="screen-setup" class="screen active">
+  <div class="setup-hero">
+    <div class="logo">GitSwipe 💘</div>
+    <div class="tagline">
+      Tired of swiping for matches?<br/>
+      <span>Swipe your GitHub instead.</span>
+    </div>
+  </div>
+
+  <div class="setup-card">
+    <h2>Connect your GitHub</h2>
+    <p>
+      Create a <a href="https://github.com/settings/tokens/new?scopes=repo,delete_repo&description=GitSwipe" target="_blank">Personal Access Token</a>
+      with <code>repo</code> and <code>delete_repo</code> scopes. Your token never leaves your browser.
+    </p>
+
+    <div class="input-wrap">
+      <input type="password" id="token-input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" spellcheck="false" />
+      <button class="eye-btn" id="eye-btn" title="Show/hide token">👁️</button>
+    </div>
+
+    <div class="scopes-note">
+      <strong>Required scopes:</strong> <code>repo</code> (manage visibility) · <code>delete_repo</code> (delete repos)<br/>
+      Token is stored only in memory — never sent anywhere except GitHub's API.
+    </div>
+
+    <button class="btn-primary" id="start-btn">Start Swiping →</button>
+    <div class="setup-error" id="setup-error"></div>
+  </div>
+</div>
+
+<!-- ─── LOADING SCREEN ─── -->
+<div id="screen-loading" class="screen">
+  <div class="logo">GitSwipe 💘</div>
+  <div class="loading-spinner"></div>
+  <div class="loading-text" id="loading-text">Fetching your repos…</div>
+</div>
+
+<!-- ─── SWIPE SCREEN ─── -->
+<div id="screen-swipe" class="screen">
+  <div class="swipe-header">
+    <div class="logo">GitSwipe 💘</div>
+    <div class="header-right">
+      <span class="repo-counter" id="repo-counter"></span>
+      <button class="undo-btn" id="refresh-btn" title="Re-fetch repos from GitHub">⟳ Reload</button>
+      <button class="undo-btn" id="undo-btn" disabled>↩ Undo</button>
+    </div>
+  </div>
+
+  <div class="progress-bar-wrap">
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div class="filter-bar" id="filter-bar">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="public">Public</button>
+    <button class="filter-btn" data-filter="private">Private</button>
+    <button class="filter-btn" data-filter="forked">Forks</button>
+    <button class="filter-btn" data-filter="archived">Archived</button>
+    <button class="filter-btn" data-filter="no-desc">No Description</button>
+  </div>
+
+  <div class="card-stack" id="card-stack">
+    <!-- Cards injected by JS -->
+  </div>
+
+  <div class="action-buttons">
+    <button class="action-btn btn-private" id="btn-private" title="Make Private (← or A)">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+      </svg>
+    </button>
+    <button class="action-btn btn-delete" id="btn-delete" title="Delete with caution (↑ or W)">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 6 5 6 21 6"></polyline>
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+        <path d="M10 11v6"></path><path d="M14 11v6"></path>
+        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+      </svg>
+    </button>
+    <button class="action-btn btn-keep" id="btn-keep" title="Keep Public (→ or D)">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="#22c55e" stroke="#22c55e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+      </svg>
+    </button>
+  </div>
+
+  <div class="hints-row">
+    <span class="hint"><kbd>←</kbd> Private</span>
+    <span class="hint"><kbd>↑</kbd> Delete</span>
+    <span class="hint"><kbd>→</kbd> Keep</span>
+  </div>
+</div>
+
+<!-- ─── END SCREEN ─── -->
+<div id="screen-end" class="screen">
+  <div class="end-emoji">🎉</div>
+  <div class="end-title">All swiped!</div>
+  <div class="end-subtitle">You've cleaned up your GitHub. Here's what happened:</div>
+
+  <div class="stats-grid">
+    <div class="stat-card kept">
+      <div class="stat-num" id="stat-kept">0</div>
+      <div class="stat-label">Kept</div>
+    </div>
+    <div class="stat-card privated">
+      <div class="stat-num" id="stat-privated">0</div>
+      <div class="stat-label">Privatized</div>
+    </div>
+    <div class="stat-card deleted">
+      <div class="stat-num" id="stat-deleted">0</div>
+      <div class="stat-label">Deleted</div>
+    </div>
+  </div>
+
+  <div class="share-btns">
+    <a id="tweet-btn" class="btn-tweet" href="#" target="_blank" rel="noopener">
+      𝕏 Share your cleanup
+    </a>
+    <button class="btn-again" id="btn-again">↩ Swipe Again</button>
+  </div>
+</div>
+
+<!-- ─── DELETE MODAL ─── -->
+<div class="modal-overlay" id="delete-modal">
+  <div class="modal">
+    <h3>⚠️ Delete with caution</h3>
+    <p>This is <strong>permanent and irreversible</strong>. GitHub has no recycle bin. There is no undo.</p>
+    <div class="modal-repo-name" id="delete-modal-repo-name">repo-name</div>
+    <div class="modal-btns">
+      <button class="btn-cancel" id="delete-cancel">Cancel</button>
+      <button class="btn-confirm-delete" id="delete-confirm">Yes, delete it</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TOAST ─── -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── STATE ────────────────────────────────────────────────────────────
+const state = {
+  token: null,
+  user: null,
+  repos: [],
+  filtered: [],
+  currentIndex: 0,
+  history: [],           // { repo, action, previousState }
+  stats: { kept: 0, privated: 0, deleted: 0 },
+  activeFilter: 'all',
+  pendingDelete: null,
+  isDragging: false,
+  dragStart: null,
+  cardOffset: { x: 0, y: 0 },
+};
+
+// Language colors (GitHub's)
+const LANG_COLORS = {
+  JavaScript: '#f1e05a', TypeScript: '#3178c6', Python: '#3572A5',
+  Go: '#00ADD8', Rust: '#dea584', Java: '#b07219', Ruby: '#701516',
+  PHP: '#4F5D95', C: '#555555', 'C++': '#f34b7d', 'C#': '#178600',
+  Swift: '#F05138', Kotlin: '#A97BFF', HTML: '#e34c26', CSS: '#563d7c',
+  Shell: '#89e051', Dart: '#00B4AB', Vue: '#41b883', Svelte: '#ff3e00',
+  Lua: '#000080', Elixir: '#6e4a7e', Haskell: '#5e5086',
+};
+
+// ─── UTILS ────────────────────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+let toastTimer;
+function showToast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function timeAgo(dateStr) {
+  const d = new Date(dateStr);
+  const diff = (Date.now() - d) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+  if (diff < 2592000) return `${Math.floor(diff/86400)}d ago`;
+  if (diff < 31536000) return `${Math.floor(diff/2592000)}mo ago`;
+  return `${Math.floor(diff/31536000)}y ago`;
+}
+
+function formatSize(kb) {
+  if (kb < 1024) return `${kb} KB`;
+  return `${(kb/1024).toFixed(1)} MB`;
+}
+
+// ─── GITHUB API ───────────────────────────────────────────────────────
+// Calls GitHub API directly from browser (no server needed)
+async function ghFetch(method, path, body = null) {
+  const opts = {
+    method,
+    headers: {
+      'Authorization': `token ${state.token}`,
+      'Accept': 'application/vnd.github.v3+json',
+      'Content-Type': 'application/json',
+    }
+  };
+  if (body) opts.body = JSON.stringify(body);
+
+  const res = await fetch(`https://api.github.com${path}`, opts);
+  if (res.status === 204) return {};
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || `GitHub API error ${res.status}`);
+  return data;
+}
+
+async function fetchAllRepos() {
+  let repos = [], page = 1;
+  while (true) {
+    const batch = await ghFetch('GET', `/user/repos?per_page=100&page=${page}&affiliation=owner&sort=updated`);
+    repos = repos.concat(batch);
+    if (batch.length < 100) break;
+    page++;
+  }
+  return repos;
+}
+
+// ─── SETUP ────────────────────────────────────────────────────────────
+document.getElementById('eye-btn').addEventListener('click', () => {
+  const inp = document.getElementById('token-input');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+});
+
+document.getElementById('token-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('start-btn').click();
+});
+
+document.getElementById('start-btn').addEventListener('click', async () => {
+  const token = document.getElementById('token-input').value.trim();
+  const errEl = document.getElementById('setup-error');
+  const btn = document.getElementById('start-btn');
+  errEl.textContent = '';
+
+  if (!token) { errEl.textContent = 'Please enter your GitHub token.'; return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Connecting…';
+
+  try {
+    state.token = token;
+    const user = await ghFetch('GET', '/user');
+    state.user = user;
+
+    showScreen('screen-loading');
+    document.getElementById('loading-text').innerHTML =
+      `Fetching repos for <span>@${user.login}</span>…`;
+
+    const repos = await fetchAllRepos();
+    state.repos = repos;
+    state.stats = { kept: 0, privated: 0, deleted: 0 };
+    applyFilter('all');
+    renderCards();
+    showScreen('screen-swipe');
+  } catch (err) {
+    errEl.textContent = err.message.includes('Bad credentials')
+      ? 'Invalid token. Check scopes: repo + delete_repo.'
+      : err.message;
+    btn.disabled = false;
+    btn.textContent = 'Start Swiping →';
+  }
+});
+
+// ─── FILTER ────────────────────────────────────────────────────────────
+document.getElementById('filter-bar').addEventListener('click', e => {
+  const btn = e.target.closest('.filter-btn');
+  if (!btn) return;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  applyFilter(btn.dataset.filter);
+  state.currentIndex = 0;
+  renderCards();
+});
+
+function applyFilter(filter) {
+  state.activeFilter = filter;
+  state.filtered = state.repos.filter(r => {
+    if (filter === 'all') return true;
+    if (filter === 'public') return !r.private;
+    if (filter === 'private') return r.private;
+    if (filter === 'forked') return r.fork;
+    if (filter === 'archived') return r.archived;
+    if (filter === 'no-desc') return !r.description;
+    return true;
+  });
+}
+
+// ─── CARD RENDERING ───────────────────────────────────────────────────
+function buildCard(repo) {
+  const card = document.createElement('div');
+  card.className = 'repo-card';
+  card.dataset.repo = repo.full_name;
+
+  const langColor = LANG_COLORS[repo.language] || '#6e7681';
+  const topics = (repo.topics || []).slice(0, 5);
+  const desc = repo.description
+    ? `<div class="card-description">${repo.description}</div>`
+    : `<div class="card-description empty">No description. Brave.</div>`;
+
+  card.innerHTML = `
+    <div class="swipe-label keep">KEEP 💚</div>
+    <div class="swipe-label private">PRIVATE 🔒</div>
+    <div class="swipe-label delete">DELETE 🗑️</div>
+
+    <div class="card-top">
+      <div class="card-repo-name">
+        <a href="${repo.html_url}" target="_blank" rel="noopener"
+           onmousedown="event.stopPropagation()"
+           ontouchstart="event.stopPropagation()">${repo.name}</a>
+      </div>
+      <span class="visibility-badge ${repo.private ? 'private' : 'public'}">
+        ${repo.private ? '🔒 Private' : '🌐 Public'}
+      </span>
+    </div>
+
+    ${desc}
+
+    <div class="card-meta">
+      ${repo.language ? `
+        <span class="meta-item">
+          <span class="dot" style="background:${langColor}"></span>
+          ${repo.language}
+        </span>` : ''}
+      <span class="meta-item">⭐ ${repo.stargazers_count.toLocaleString()}</span>
+      <span class="meta-item">🍴 ${repo.forks_count.toLocaleString()}</span>
+      <span class="meta-item">📦 ${formatSize(repo.size)}</span>
+      ${repo.archived ? '<span class="meta-item" style="color:#f59e0b">📦 Archived</span>' : ''}
+      ${repo.fork ? '<span class="meta-item" style="color:#a855f7">🍴 Fork</span>' : ''}
+    </div>
+
+    ${topics.length ? `
+      <div class="card-topics">
+        ${topics.map(t => `<span class="topic-tag">${t}</span>`).join('')}
+      </div>` : ''}
+
+    <div class="card-footer">
+      <span>Updated ${timeAgo(repo.updated_at)}</span>
+      <span style="color:#3a3d48">${repo.full_name.split('/')[0]}/</span>
+    </div>
+  `;
+  return card;
+}
+
+function renderCards() {
+  drag.active = false;
+
+  const stack = document.getElementById('card-stack');
+  stack.innerHTML = '';
+
+  const total = state.filtered.length;
+  const current = state.currentIndex;
+
+  updateProgress();
+
+  if (current >= total) {
+    showEndScreen();
+    return;
+  }
+
+  // Show up to 3 cards
+  for (let i = Math.min(current + 2, total - 1); i >= current; i--) {
+    const card = buildCard(state.filtered[i]);
+    if (i === current) {
+      card.classList.add('active-card');
+      attachDrag(card);
+    } else if (i === current + 1) {
+      card.classList.add('next-card');
+    } else {
+      card.classList.add('third-card');
+    }
+    stack.appendChild(card);
+  }
+
+  updateCounter();
+  updateUndoBtn();
+}
+
+function updateProgress() {
+  const pct = state.filtered.length
+    ? (state.currentIndex / state.filtered.length) * 100
+    : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function updateCounter() {
+  const total = state.filtered.length;
+  const remaining = total - state.currentIndex;
+  document.getElementById('repo-counter').textContent =
+    `${remaining} left`;
+}
+
+function updateUndoBtn() {
+  document.getElementById('undo-btn').disabled = state.history.length === 0;
+}
+
+// ─── DRAG / SWIPE ────────────────────────────────────────────────────
+// Single global drag state — no stacking listeners
+const drag = { active: false, card: null, startX: 0, startY: 0, x: 0, y: 0 };
+const THRESHOLD = 80;
+
+function updateLabels(card, x, y) {
+  const keep = card.querySelector('.swipe-label.keep');
+  const priv = card.querySelector('.swipe-label.private');
+  const del  = card.querySelector('.swipe-label.delete');
+  const ax = Math.abs(x), ay = Math.abs(y);
+  if (y < -40 && ay > ax) {
+    del.style.opacity  = Math.min(1, (-y - 40) / 60);
+    keep.style.opacity = priv.style.opacity = 0;
+  } else if (x > 40) {
+    keep.style.opacity = Math.min(1, (x - 40) / 60);
+    priv.style.opacity = del.style.opacity = 0;
+  } else if (x < -40) {
+    priv.style.opacity = Math.min(1, (-x - 40) / 60);
+    keep.style.opacity = del.style.opacity = 0;
+  } else {
+    keep.style.opacity = priv.style.opacity = del.style.opacity = 0;
+  }
+}
+
+window.addEventListener('pointermove', e => {
+  if (!drag.active) return;
+  drag.x = e.clientX - drag.startX;
+  drag.y = e.clientY - drag.startY;
+  drag.card.style.transform = `translate(${drag.x}px,${drag.y}px) rotate(${drag.x * 0.08}deg)`;
+  updateLabels(drag.card, drag.x, drag.y);
+});
+
+window.addEventListener('pointerup', e => {
+  if (!drag.active) return;
+  drag.active = false;
+  drag.card.releasePointerCapture(e.pointerId);
+  drag.card.style.transition = 'transform 0.25s ease';
+
+  const ax = Math.abs(drag.x), ay = Math.abs(drag.y);
+  if (drag.y < -THRESHOLD && ay > ax) {
+    triggerDelete();
+  } else if (drag.x > THRESHOLD) {
+    doAction('keep');
+  } else if (drag.x < -THRESHOLD) {
+    doAction('private');
+  } else {
+    drag.card.style.transform = '';
+    updateLabels(drag.card, 0, 0);
+  }
+  drag.x = 0; drag.y = 0;
+});
+
+window.addEventListener('pointercancel', () => {
+  if (!drag.active) return;
+  drag.active = false;
+  drag.card.style.transition = 'transform 0.25s ease';
+  drag.card.style.transform = '';
+  updateLabels(drag.card, 0, 0);
+  drag.x = 0; drag.y = 0;
+});
+
+function attachDrag(card) {
+  card.addEventListener('pointerdown', e => {
+    if (e.target.closest('a')) return;
+    drag.active = true;
+    drag.card   = card;
+    drag.startX = e.clientX;
+    drag.startY = e.clientY;
+    drag.x = drag.y = 0;
+    card.style.transition = 'none';
+    card.setPointerCapture(e.pointerId);
+  });
+}
+
+// ─── ACTIONS ─────────────────────────────────────────────────────────
+function flyCard(direction) {
+  const card = document.querySelector('.active-card');
+  if (!card) return;
+  let tx = 0, ty = 0, rot = 0;
+  if (direction === 'right') { tx = window.innerWidth + 200; rot = 20; }
+  else if (direction === 'left') { tx = -(window.innerWidth + 200); rot = -20; }
+  else if (direction === 'up') { ty = -(window.innerHeight + 200); }
+
+  const flyId = Date.now();
+  card.dataset.flyId = flyId;
+  card.style.transition = 'transform 0.4s ease';
+  card.style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg)`;
+  setTimeout(() => {
+    const el = document.querySelector(`[data-fly-id="${flyId}"]`);
+    if (el) el.remove();
+  }, 420);
+}
+
+function doAction(action, repo = null) {
+  if (!repo) repo = state.filtered[state.currentIndex];
+  if (!repo) return;
+
+  const direction = action === 'keep' ? 'right' : action === 'private' ? 'left' : 'up';
+  flyCard(direction);
+  state.history.push({ repo, action, previousPrivate: repo.private });
+  state.currentIndex++;
+  setTimeout(renderCards, 300); // next card instantly — API fires in background
+
+  if (action === 'keep') {
+    state.stats.kept++;
+    if (repo.private) {
+      ghFetch('PATCH', `/repos/${repo.full_name}`, { private: false })
+        .then(() => { repo.private = false; showToast(`🌐 ${repo.name} is now public`, 'success'); })
+        .catch(e => showToast(`Error: ${e.message}`, 'error'));
+    } else {
+      showToast(`💚 Kept ${repo.name}`, 'success');
+    }
+  } else if (action === 'private') {
+    state.stats.privated++;
+    if (!repo.private) {
+      ghFetch('PATCH', `/repos/${repo.full_name}`, { private: true })
+        .then(() => { repo.private = true; showToast(`🔒 ${repo.name} is now private`, 'info'); })
+        .catch(e => showToast(`Error: ${e.message}`, 'error'));
+    } else {
+      showToast(`🔒 ${repo.name} stays private`, 'info');
+    }
+  } else if (action === 'delete') {
+    state.stats.deleted++;
+    ghFetch('DELETE', `/repos/${repo.full_name}`)
+      .then(() => showToast(`💀 ${repo.name} deleted`, 'error'))
+      .catch(e => showToast(`Error: ${e.message}`, 'error'));
+  }
+}
+
+function triggerDelete() {
+  const repo = state.filtered[state.currentIndex];
+  if (!repo) return;
+  state.pendingDelete = repo;
+  document.getElementById('delete-modal-repo-name').textContent = repo.full_name;
+  document.getElementById('delete-modal').classList.add('open');
+}
+
+document.getElementById('delete-cancel').addEventListener('click', () => {
+  document.getElementById('delete-modal').classList.remove('open');
+  state.pendingDelete = null;
+  renderCards(); // re-render the card that was mid-swipe
+});
+
+document.getElementById('delete-confirm').addEventListener('click', () => {
+  document.getElementById('delete-modal').classList.remove('open');
+  const repo = state.pendingDelete;
+  state.pendingDelete = null;
+  doAction('delete', repo);
+});
+
+// Button actions
+document.getElementById('btn-keep').addEventListener('click', () => {
+  if (state.filtered[state.currentIndex]) doAction('keep');
+});
+document.getElementById('btn-private').addEventListener('click', () => {
+  if (state.filtered[state.currentIndex]) doAction('private');
+});
+document.getElementById('btn-delete').addEventListener('click', () => {
+  if (state.filtered[state.currentIndex]) triggerDelete();
+});
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('screen-swipe').classList.contains('active')) return;
+  if (document.getElementById('delete-modal').classList.contains('open')) {
+    if (e.key === 'Escape') document.getElementById('delete-cancel').click();
+    if (e.key === 'Enter') document.getElementById('delete-confirm').click();
+    return;
+  }
+  const map = {
+    'ArrowRight': 'keep', 'd': 'keep',
+    'ArrowLeft': 'private', 'a': 'private',
+  };
+  if (map[e.key] && state.filtered[state.currentIndex]) {
+    doAction(map[e.key]);
+  }
+  if ((e.key === 'ArrowUp' || e.key === 'w') && state.filtered[state.currentIndex]) {
+    triggerDelete();
+  }
+  if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey)) {
+    undoLast();
+  }
+});
+
+// ─── UNDO ─────────────────────────────────────────────────────────────
+document.getElementById('undo-btn').addEventListener('click', undoLast);
+
+async function undoLast() {
+  if (state.history.length === 0) return;
+  const last = state.history.pop();
+
+  if (last.action === 'private' && !last.previousPrivate) {
+    try {
+      await ghFetch('PATCH', `/repos/${last.repo.full_name}`, { private: false });
+      last.repo.private = false;
+      showToast(`↩ Undid: ${last.repo.name} is public again`, 'success');
+    } catch (e) {
+      showToast(`Couldn't undo: ${e.message}`, 'error');
+    }
+    state.stats.privated = Math.max(0, state.stats.privated - 1);
+  } else if (last.action === 'keep') {
+    state.stats.kept = Math.max(0, state.stats.kept - 1);
+    showToast(`↩ Undid: will re-show ${last.repo.name}`, 'success');
+  } else {
+    showToast(`Can't undo a delete 💀`, 'error');
+    state.history.push(last);
+    return;
+  }
+
+  state.currentIndex--;
+  renderCards();
+}
+
+// ─── END SCREEN ───────────────────────────────────────────────────────
+function showEndScreen() {
+  document.getElementById('stat-kept').textContent = state.stats.kept;
+  document.getElementById('stat-privated').textContent = state.stats.privated;
+  document.getElementById('stat-deleted').textContent = state.stats.deleted;
+
+  const total = state.stats.kept + state.stats.privated + state.stats.deleted;
+  const tweetText = encodeURIComponent(
+    `Just cleaned up my GitHub with GitSwipe 💘\n\n` +
+    `✅ ${state.stats.kept} kept\n` +
+    `🔒 ${state.stats.privated} privatized\n` +
+    `🗑️ ${state.stats.deleted} deleted\n\n` +
+    `Tired of swiping for matches? Swipe your GitHub instead.\n` +
+    `github.com/pokharelshail/gitswipe`
+  );
+  document.getElementById('tweet-btn').href =
+    `https://twitter.com/intent/tweet?text=${tweetText}`;
+
+  showScreen('screen-end');
+  launchConfetti();
+}
+
+document.getElementById('refresh-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('refresh-btn');
+  btn.textContent = '⟳ …';
+  btn.disabled = true;
+  try {
+    const repos = await fetchAllRepos();
+    state.repos = repos;
+    state.currentIndex = 0;
+    state.history = [];
+    applyFilter(state.activeFilter);
+    renderCards();
+    showToast(`Reloaded ${repos.length} repos`, 'success');
+  } catch (e) {
+    showToast(`Reload failed: ${e.message}`, 'error');
+  }
+  btn.textContent = '⟳ Reload';
+  btn.disabled = false;
+});
+
+document.getElementById('btn-again').addEventListener('click', () => {
+  state.currentIndex = 0;
+  state.history = [];
+  state.stats = { kept: 0, privated: 0, deleted: 0 };
+  applyFilter(state.activeFilter);
+  renderCards();
+  showScreen('screen-swipe');
+});
+
+// ─── CONFETTI ─────────────────────────────────────────────────────────
+function launchConfetti() {
+  const colors = ['#f472b6', '#a855f7', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444'];
+  for (let i = 0; i < 60; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.animationDuration = (Math.random() * 2 + 1.5) + 's';
+    piece.style.animationDelay = (Math.random() * 1) + 's';
+    piece.style.width = piece.style.height = (Math.random() * 8 + 6) + 'px';
+    piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    document.body.appendChild(piece);
+    setTimeout(() => piece.remove(), 4000);
+  }
+}
+</script>
+</body>
+</html>
